@@ -1,6 +1,8 @@
 import { Board } from './board';
+import { CLAMP_LENGTH, TUBE } from './config';
 import { radians } from './geometry';
 import type { LevelSpec } from './types';
+import { levelProblems } from './validate';
 
 /** Two rings: 0 holds a clip on 1, whose opening faces down. */
 const PAIR: LevelSpec = {
@@ -129,5 +131,58 @@ describe('Ring Out board', () => {
     board.turn(1, radians(180));
     expect(board.remaining).toBe(0);
     expect(board.cleared).toBeTrue();
+  });
+
+  describe('bars bent more than once', () => {
+    /** A bracket: two arms along x joined across, with a clamp on each arm. */
+    const BRACKET: LevelSpec = {
+      ...PAIR,
+      rods: [
+        {
+          tail: [-200, -60],
+          head: [-60, -60],
+          bend: [
+            [-60, 60],
+            [-200, 60],
+          ],
+          clamp: [
+            [-140, -60],
+            [-140, 60],
+          ],
+          color: 'green',
+        },
+      ],
+    };
+
+    it('leads the bar through every corner it is given', () => {
+      const rod = Board.load(BRACKET).rods[0];
+      expect(rod.points.length).toBe(4);
+      expect(rod.points[3]).toEqual({ x: -200, y: 60 });
+      expect(rod.direction).toEqual({ x: 1, y: 0 });
+    });
+
+    it('holds it in every clamp, and lets go only when the last one is clear', () => {
+      const rod = Board.load(BRACKET).rods[0];
+      expect(rod.clamps.length).toBe(2);
+      // Each arm's own free end is 60 behind its clamp, plus the room a clamp takes.
+      expect(rod.exitDistance).toBeCloseTo(60 + CLAMP_LENGTH / 2 + TUBE / 2 + 2, 6);
+    });
+
+    it('still reads one bend and one clamp written the old way', () => {
+      const rod = Board.load({
+        ...PAIR,
+        rods: [{ tail: [-200, -60], head: [-60, -60], bend: [-60, 60], clamp: 0.5, color: 'green' }],
+      }).rods[0];
+      expect(rod.points.length).toBe(3);
+      expect(rod.clamps).toEqual([{ x: -130, y: -60 }]);
+      expect(rod.exitDistance).toBeCloseTo(70 + CLAMP_LENGTH / 2 + TUBE / 2 + 2, 6);
+    });
+
+    it('turns down a clamp that is off the bar, or lies across the way out', () => {
+      const away = { ...BRACKET.rods![0], clamp: [[-140, 0]] as [number, number][] };
+      expect(levelProblems({ ...BRACKET, rods: [away] }).join(' ')).toContain('not on the bar');
+      const across = { ...BRACKET.rods![0], clamp: [[-60, 0]] as [number, number][] };
+      expect(levelProblems({ ...BRACKET, rods: [across] }).join(' ')).toContain('does not run the way');
+    });
   });
 });

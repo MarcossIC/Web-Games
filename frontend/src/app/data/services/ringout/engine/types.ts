@@ -42,16 +42,22 @@ export interface ClipSpec {
 }
 
 /**
- * A rod held by a metal clamp. It slides from `tail` towards `head`, so
- * the part behind the clamp is straight; `bend`, if any, is where it
- * leads, past the head.
+ * A bar held by one or more metal clamps. It slides from `tail` towards
+ * `head`, so the stretch behind a clamp is straight; `bend` is where it
+ * leads past the head: one corner, or several for a bar bent into a
+ * bracket or curved into a C.
  */
 export interface RodSpec {
   readonly tail: Point;
   readonly head: Point;
-  readonly bend?: Point;
-  /** Where the clamp holds it, from the tail (0) to the head (1). 0.5 when left out. */
-  readonly clamp?: number;
+  readonly bend?: Point | readonly Point[];
+  /**
+   * Where the clamp holds it, from the tail (0) to the head (1); 0.5 when
+   * left out. A bar held by more than one gives their places instead: each
+   * must sit on a stretch that runs the way the bar slides, with its own
+   * free end behind it.
+   */
+  readonly clamp?: number | readonly Point[];
   readonly color: PieceColor;
 }
 

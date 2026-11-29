@@ -433,20 +433,26 @@ export class RingOutPainter {
   private clampShape(rod: Rod): void {
     const ctx = this.ctx;
     const a = Math.atan2(rod.direction.y, rod.direction.x);
-    ctx.save();
-    ctx.translate(rod.clamp.x, rod.clamp.y);
-    ctx.rotate(a);
     ctx.beginPath();
-    ctx.roundRect(-CLAMP_LENGTH / 2, -CLAMP_WIDTH / 2, CLAMP_LENGTH, CLAMP_WIDTH, 4);
-    ctx.restore();
+    for (const clamp of rod.clamps) {
+      ctx.save();
+      ctx.translate(clamp.x, clamp.y);
+      ctx.rotate(a);
+      ctx.roundRect(-CLAMP_LENGTH / 2, -CLAMP_WIDTH / 2, CLAMP_LENGTH, CLAMP_WIDTH, 4);
+      ctx.restore();
+    }
   }
 
-  /** The metal clamp: brushed steel with a bolt on each side. */
+  /** The metal clamps: brushed steel with a bolt on each side. */
   private clampPiece(rod: Rod): void {
+    for (const clamp of rod.clamps) this.oneClamp(rod, clamp);
+  }
+
+  private oneClamp(rod: Rod, clamp: { x: number; y: number }): void {
     const ctx = this.ctx;
     const a = Math.atan2(rod.direction.y, rod.direction.x);
     ctx.save();
-    ctx.translate(rod.clamp.x, rod.clamp.y);
+    ctx.translate(clamp.x, clamp.y);
     ctx.rotate(a);
     const steel = ctx.createLinearGradient(0, -CLAMP_WIDTH / 2, 0, CLAMP_WIDTH / 2);
     steel.addColorStop(0, '#f4f6fb');

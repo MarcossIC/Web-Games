@@ -518,19 +518,20 @@ function rodFits(rod: RodSpec, rings: readonly RingSpec[], clips: readonly ClipS
       if (Math.hypot(blob.x - p.x, blob.y - p.y) < TUBE / 2 + blob.r + CLEARANCE + 1) return false;
     }
   }
-  const c = mine.clamp;
-  for (const ring of board.rings) {
-    if (Math.abs(Math.hypot(c.x - ring.center.x, c.y - ring.center.y) - ring.radius) < CLAMP_WIDTH / 2 + TUBE / 2 + 2) {
-      return false;
+  for (const c of mine.clamps) {
+    for (const ring of board.rings) {
+      if (Math.abs(Math.hypot(c.x - ring.center.x, c.y - ring.center.y) - ring.radius) < CLAMP_WIDTH / 2 + TUBE / 2 + 2) {
+        return false;
+      }
     }
-  }
-  for (const clip of board.clips) {
-    if (Math.min(apart(c, clip.sleeve), apart(c, clip.weld)) < CLAMP_WIDTH / 2 + CLIP_WIDTH / 2 + 2) return false;
-  }
-  for (const other of board.rods) {
-    if (other.id === mine.id) continue;
-    if (distanceToPolyline(c, other.points) < CLAMP_WIDTH / 2 + TUBE / 2 + 2) return false;
-    if (apart(c, other.clamp) < CLAMP_WIDTH + 4) return false;
+    for (const clip of board.clips) {
+      if (Math.min(apart(c, clip.sleeve), apart(c, clip.weld)) < CLAMP_WIDTH / 2 + CLIP_WIDTH / 2 + 2) return false;
+    }
+    for (const other of board.rods) {
+      if (other.id === mine.id) continue;
+      if (distanceToPolyline(c, other.points) < CLAMP_WIDTH / 2 + TUBE / 2 + 2) return false;
+      if (other.clamps.some((o) => apart(c, o) < CLAMP_WIDTH + 4)) return false;
+    }
   }
   return true;
 }

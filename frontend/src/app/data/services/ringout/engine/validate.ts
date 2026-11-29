@@ -1,4 +1,4 @@
-import { Board } from './board';
+import { Board, clampHold } from './board';
 import { ARM, CLEARANCE, CLIP_LENGTH, TUBE } from './config';
 import { angleOf, distance, samplePolyline, wrapAngle } from './geometry';
 import { SAMPLE_STEP } from './config';
@@ -58,6 +58,13 @@ export function levelProblems(level: LevelSpec): string[] {
   }
 
   for (const rod of board.rods) {
+    for (const clamp of rod.clamps) {
+      const hold = clampHold(rod.points, rod.direction, clamp);
+      const where = `${Math.round(clamp.x)},${Math.round(clamp.y)}`;
+      if (hold.offBy > TUBE / 2) problems.push(`A clamp of rod ${rod.id} at ${where} is not on the bar.`);
+      else if (hold.askew > 0.09) problems.push(`A clamp of rod ${rod.id} at ${where} does not run the way the bar slides.`);
+      else if (!hold.onFreeEnd) problems.push(`A clamp of rod ${rod.id} at ${where} holds a stretch with no free end behind it.`);
+    }
     const own = samplePolyline(rod.points, SAMPLE_STEP);
     outer: for (const blob of board.blobs({ rod: rod.id })) {
       for (const p of own) {

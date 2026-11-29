@@ -1,5 +1,5 @@
 import { RING_RADIUS } from './config';
-import type { ClipSpec, LevelSpec, Move, PieceColor, RingSpec, RodSpec } from './types';
+import type { ClipSpec, LevelSpec, Move, PieceColor, Point, RingSpec, RodSpec } from './types';
 
 /**
  * The levels of Ring Out, easiest first. Each one carries a solution that
@@ -32,6 +32,56 @@ function from(x: number, y: number, angle: number, distance = LINK): [number, nu
 
 function rod(tail: [number, number], head: [number, number], color: PieceColor, extra: Partial<RodSpec> = {}): RodSpec {
   return { tail, head, color, ...extra };
+}
+
+/**
+ * A bar bent into a bracket: two arms pointing the way it slides, joined
+ * across by `span`, with a clamp on each arm. It can only come out the way
+ * the arms point, and what lies between them comes out with it or not at
+ * all. `grip` is how far along each arm its clamp sits.
+ */
+function bracket(
+  tail: [number, number],
+  angle: number,
+  arm: number,
+  span: number,
+  color: PieceColor,
+  { grip = 0.5, arm2 = arm }: { grip?: number; arm2?: number } = {}
+): RodSpec {
+  const head = from(...tail, angle, arm);
+  const corner = from(...head, angle + 90, span);
+  const end = from(...corner, angle + 180, arm2);
+  return {
+    tail,
+    head,
+    bend: [corner, end],
+    clamp: [from(...tail, angle, arm * grip), from(...end, angle, arm2 * grip)],
+    color,
+  };
+}
+
+/**
+ * A bar curved into a C: a straight stub, which the clamp holds and which
+ * says the way it slides, and the arc it leads into past the head. `tip`
+ * is a nub on the far end, towards the middle of the arc, which catches on
+ * what the arc itself would clear.
+ */
+function curve(
+  cx: number,
+  cy: number,
+  radius: number,
+  start: number,
+  sweep: number,
+  color: PieceColor,
+  { stub = 44, grip = 0.5, tip = 0 }: { stub?: number; grip?: number; tip?: number } = {}
+): RodSpec {
+  const head = from(cx, cy, start, radius);
+  const way = start + 90 * Math.sign(sweep || 1);
+  const steps = Math.max(2, Math.round(Math.abs(sweep) / 9));
+  const bend: [number, number][] = [];
+  for (let i = 1; i <= steps; i++) bend.push(from(cx, cy, start + (sweep * i) / steps, radius));
+  if (tip) bend.push(from(cx, cy, start + sweep, radius - tip));
+  return { tail: from(...head, way + 180, stub), head, bend, clamp: grip, color };
 }
 
 const L = LINK;
@@ -217,6 +267,11 @@ const FIRST: readonly LevelSpec[] = [
   },
 ];
 
+/** The corners a bar leads through past its head, however they were written. */
+function bends(bend: NonNullable<RodSpec['bend']>): readonly Point[] {
+  return typeof bend[0] === 'number' ? [bend as Point] : (bend as readonly Point[]);
+}
+
 /** Where a level is put inside a bigger one: turned, mirrored and moved. */
 export interface Placement {
   readonly x?: number;
@@ -251,7 +306,8 @@ export function place(level: LevelSpec, where: Placement): LevelSpec {
       ...r,
       tail: point(...r.tail),
       head: point(...r.head),
-      ...(r.bend ? { bend: point(...r.bend) } : {}),
+      ...(r.bend ? { bend: bends(r.bend).map((p) => point(...p)) } : {}),
+      ...(typeof r.clamp === 'object' ? { clamp: r.clamp.map((p) => point(...p)) } : {}),
       color: color(r.color),
     })),
     solution: level.solution.map((m) => ('rod' in m ? m : { ring: m.ring, turn: where.mirror ? -m.turn : m.turn })),
@@ -476,6 +532,65 @@ const NEXT: readonly LevelSpec[] = [
 
 const next = (n: number) => NEXT[n - 17];
 
+/**
+ * Bars that are more than a straight stick: a bracket, held by a clamp on
+ * each of its two arms, and a bar curved into a C with a nub on the end.
+ * Both reach across far more of the board than a stick can, and the nub
+ * holds a ring still without being joined to it at all.
+ */
+const BARS: readonly LevelSpec[] = [
+  // 24. A bar bent into a bracket, held by a clamp on each arm: both arms
+  //     lie through a whole row of openings, so nothing turns until it is out.
+  {
+    rings: [
+      ring(0, 0, 'blue', 90),
+      ring(124, 0, 'orange', 90),
+      ring(248, 0, 'green', 90),
+      ring(62, -107, 'red', 270),
+      ring(186, -107, 'purple', 270),
+    ],
+    clips: [clip(3, 0), clip(3, 1), clip(4, 1), clip(4, 2)],
+    rods: [
+      bracket([-66, 47], 0, 390, -201, 'teal', { grip: 0.18 }),
+      rod([398, 112], [398, -14], 'yellow'),
+      rod([358, -84], [438, -84], 'lime', { clamp: 0.3 }),
+    ],
+    solution: [
+      { rod: 2 },
+      { rod: 1 },
+      { rod: 0 },
+      { ring: 0, turn: -180 },
+      { ring: 1, turn: 180 },
+      { ring: 2, turn: 180 },
+    ],
+  },
+  // 25. A bar curved into a C around four rings, with a nub on its far end
+  //     that reaches into the opening of one it never touches.
+  {
+    rings: [
+      ring(0, 0, 'blue', 172),
+      ring(124, 0, 'orange', 0),
+      ring(0, 124, 'green', 84),
+      ring(124, 124, 'purple', 0),
+    ],
+    clips: [clip(0, 1), clip(0, 2), clip(3, 1), clip(3, 2)],
+    rods: [
+      curve(62, 62, 160, 270, -150, 'teal', { tip: 40, stub: 46, grip: 0.45 }),
+      rod([154.8, -14.4], [232.8, -50.7], 'navy', { clamp: 0.35 }),
+    ],
+    solution: [
+      { rod: 1 },
+      { ring: 1, turn: 90 },
+      { ring: 1, turn: 90 },
+      { ring: 2, turn: 30 },
+      { rod: 0 },
+      { ring: 2, turn: -90 },
+      { ring: 2, turn: -90 },
+    ],
+  },
+];
+
+
 const at = (n: number) => FIRST[n - 1];
 
 export const LEVELS: readonly LevelSpec[] = [
@@ -501,5 +616,11 @@ export const LEVELS: readonly LevelSpec[] = [
   combine(
     next(18),
     place(next(19), { x: 429, y: -97, colors: { blue: 'navy', orange: 'pink', green: 'lime', yellow: 'blue' } })
+  ),
+  ...BARS,
+  // 26. The bracket and the C on one board.
+  combine(
+    BARS[0],
+    place(BARS[1], { x: 608, y: -72, colors: { blue: 'navy', teal: 'pink', orange: 'yellow' } })
   ),
 ];

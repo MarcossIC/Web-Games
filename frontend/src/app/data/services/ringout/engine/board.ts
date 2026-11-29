@@ -15,6 +15,8 @@ import {
   angleOf,
   distance,
   distanceToPolyline,
+  dot,
+  nearestOnSegment,
   normalize,
   polar,
   radians,
@@ -26,7 +28,7 @@ import {
   vec,
   wrapAngle,
 } from './geometry';
-import type { LevelSpec, PieceColor } from './types';
+import type { LevelSpec, PieceColor, Point, RodSpec } from './types';
 
 export interface Ring {
   readonly id: number;
@@ -57,13 +59,13 @@ export interface Clip {
 
 export interface Rod {
   readonly id: number;
-  /** The rod at rest: tail, head and, if it is bent, the bend. */
+  /** The rod at rest: tail, head and the corners it leads through past the head. */
   readonly points: readonly Vec[];
   /** The way it slides, as a vector of length 1. */
   readonly direction: Vec;
-  /** Middle of the clamp, which never moves. */
-  readonly clamp: Vec;
-  /** How far it slides before its tail is out of the clamp. */
+  /** Middle of each clamp, which never move. */
+  readonly clamps: readonly Vec[];
+  /** How far it slides before it is out of every clamp. */
   readonly exitDistance: number;
   /** How far it has slid from rest. The view moves it; the rules only read it. */
   offset: number;
@@ -122,6 +124,52 @@ interface Except {
 
 const NO_RANGE: TurnRange = { min: 0, max: 0 };
 
+/** The corners a bar leads through past its head: one, several or none. */
+function corners(bend: RodSpec['bend']): Point[] {
+  if (!bend) return [];
+  return typeof bend[0] === 'number' ? [bend as Point] : (bend as readonly Point[]).slice();
+}
+
+/**
+ * How a clamp sits on a bar: the stretch of bar it holds, how far off that
+ * stretch it is (`offBy`), how far from running the way the bar slides it
+ * is (`askew`, in radians) and whether the end behind it is a free end of
+ * the bar, the one that has to come through it.
+ */
+export function clampHold(
+  points: readonly Vec[],
+  direction: Vec,
+  clamp: Vec
+): { offBy: number; askew: number; onFreeEnd: boolean; behind: Vec } {
+  let offBy = Infinity;
+  let behind = points[0];
+  let askew = 0;
+  let free = true;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const near = distance(clamp, nearestOnSegment(clamp, a, b));
+    if (near >= offBy) continue;
+    offBy = near;
+    const back = dot(a, direction) <= dot(b, direction);
+    behind = back ? a : b;
+    free = back ? i === 1 : i === points.length - 1;
+    const way = normalize(sub(b, a));
+    askew = Math.abs(Math.asin(Math.max(-1, Math.min(1, way.x * direction.y - way.y * direction.x))));
+  }
+  return { offBy, askew, onFreeEnd: free, behind };
+}
+
+/**
+ * How far a bar must slide for a clamp to let go: the stretch it holds
+ * runs out when that stretch's own free end, the one behind along the way
+ * out, has passed it.
+ */
+function clearDistance(points: readonly Vec[], direction: Vec, clamp: Vec): number {
+  const { behind } = clampHold(points, direction, clamp);
+  return dot(sub(clamp, behind), direction) + CLAMP_LENGTH / 2 + TUBE / 2 + 2;
+}
+
 /**
  * The rules of Ring Out on one level: the rings, the clips between them
  * and the rods, where they are, and what they may do.
@@ -173,12 +221,14 @@ export class Board {
     const rods: Rod[] = (level.rods ?? []).map((spec, id) => {
       const tail = vec(spec.tail[0], spec.tail[1]);
       const head = vec(spec.head[0], spec.head[1]);
-      const points = spec.bend ? [tail, head, vec(spec.bend[0], spec.bend[1])] : [tail, head];
+      const points = [tail, head, ...corners(spec.bend).map((p) => vec(p[0], p[1]))];
       const direction = normalize(sub(head, tail));
-      const along = distance(tail, head) * (spec.clamp ?? 0.5);
-      const clamp = add(tail, scale(direction, along));
-      const exitDistance = along + CLAMP_LENGTH / 2 + TUBE / 2 + 2;
-      return { id, points, direction, clamp, exitDistance, offset: 0, color: spec.color, alive: true };
+      const clamps =
+        typeof spec.clamp === 'object'
+          ? spec.clamp.map((p) => vec(p[0], p[1]))
+          : [add(tail, scale(direction, distance(tail, head) * (spec.clamp ?? 0.5)))];
+      const exitDistance = Math.max(...clamps.map((clamp) => clearDistance(points, direction, clamp)));
+      return { id, points, direction, clamps, exitDistance, offset: 0, color: spec.color, alive: true };
     });
     return new Board(rings, clips, rods);
   }
@@ -344,7 +394,7 @@ export class Board {
       if (!rod.alive) continue;
       const near = Math.min(
         distanceToPolyline(point, this.rodPoints(rod)) - TUBE / 2,
-        distance(point, rod.clamp) - CLAMP_WIDTH / 2
+        ...rod.clamps.map((clamp) => distance(point, clamp) - CLAMP_WIDTH / 2)
       );
       if (near <= slop && near < bestScore) {
         best = { kind: 'rod', id: rod.id };
@@ -392,7 +442,7 @@ export class Board {
     for (const clip of this.clips) grow(clip.sleeve, CLIP_WIDTH / 2);
     for (const rod of this.rods) {
       for (const p of rod.points) grow(p, TUBE / 2);
-      grow(rod.clamp, CLAMP_WIDTH / 2);
+      for (const clamp of rod.clamps) grow(clamp, CLAMP_WIDTH / 2);
     }
     return { minX, minY, maxX, maxY };
   }
@@ -439,10 +489,12 @@ export class Board {
       const across = vec(-rod.direction.y, rod.direction.x);
       const along = CLAMP_LENGTH / 2 - CLAMP_WIDTH / 6;
       const wide = CLAMP_WIDTH / 2 - CLAMP_WIDTH / 6;
-      for (const i of [-1, 0, 1]) {
-        for (const j of [-1, 0, 1]) {
-          const p = add(rod.clamp, add(scale(rod.direction, i * along), scale(across, j * wide)));
-          out.push({ x: p.x, y: p.y, r: CLAMP_WIDTH / 6 + 1 });
+      for (const clamp of rod.clamps) {
+        for (const i of [-1, 0, 1]) {
+          for (const j of [-1, 0, 1]) {
+            const p = add(clamp, add(scale(rod.direction, i * along), scale(across, j * wide)));
+            out.push({ x: p.x, y: p.y, r: CLAMP_WIDTH / 6 + 1 });
+          }
         }
       }
     }
