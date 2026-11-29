@@ -5,7 +5,7 @@ import { levelProblems } from './validate';
 
 describe('Ring Out levels', () => {
   it('has a good number of them', () => {
-    expect(LEVELS.length).toBeGreaterThanOrEqual(16);
+    expect(LEVELS.length).toBeGreaterThanOrEqual(23);
   });
 
   LEVELS.forEach((level, index) => {

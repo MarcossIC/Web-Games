@@ -277,6 +277,205 @@ function combine(...levels: LevelSpec[]): LevelSpec {
   return { rings, clips, rods, solution };
 }
 
+/**
+ * A second set, where the shapes grow: rings of sizes the first set never
+ * used, trees that hang two deep, wheels, flowers and chains that wind.
+ * They come after the first sixteen, so a player meets them having learned
+ * every rule.
+ */
+const NEXT: readonly LevelSpec[] = [
+  // 17. Rings of every size: the two small ones threaded through the big one
+  //     hold it still until their own neighbours let them go.
+  {
+    rings: [
+      ring(0, 0, 'blue', 60, { r: 95, gap: 110 }),
+      ring(95, 0, 'orange', 258, { r: 38 }),
+      ring(207, 0, 'green', 0),
+      ring(-47.5, 82.3, 'pink', 222, { r: 38 }),
+      ring(-103.5, 179.3, 'yellow', 24),
+      ring(-169, 0, 'purple', 82),
+      ring(84.5, -146.4, 'teal', 0),
+    ],
+    clips: [clip(5, 0), clip(6, 0), clip(1, 2), clip(3, 4)],
+    rods: [
+      rod([-150.5, 28.5], [-103.6, 100.6], 'orange', { clamp: 0.35 }),
+      rod([2.9, 75.1], [63.6, 40.1], 'purple', { clamp: 0.35 }),
+      rod([-79.5, 178.9], [16.5, 177.2], 'green', { clamp: 0.35 }),
+    ],
+    solution: [
+      { rod: 2 },
+      { ring: 4, turn: -90 },
+      { rod: 0 },
+      { ring: 0, turn: -45 },
+      { ring: 0, turn: -30 },
+      { ring: 2, turn: 180 },
+      { rod: 1 },
+      { ring: 0, turn: -180 },
+    ],
+  },
+  // 18. A tree hanging from one ring, with a bar lying through the openings
+  //     of all three leaves at once.
+  {
+    rings: [
+      ring(0, 0, 'red', 22),
+      ring(-62, -107, 'orange', 144),
+      ring(62, -107, 'purple', 22),
+      ring(-124, -214, 'blue', 270),
+      ring(0, -214, 'green', 270),
+      ring(124, -214, 'teal', 270),
+    ],
+    clips: [clip(0, 1), clip(0, 2), clip(1, 3), clip(1, 4), clip(2, 4), clip(2, 5)],
+    rods: [
+      rod([140, -262], [-140, -262], 'red', { clamp: 0.28 }),
+      rod([-206, -300], [-206, -190], 'purple'),
+    ],
+    solution: [
+      { rod: 1 },
+      { rod: 0 },
+      { ring: 3, turn: 180 },
+      { ring: 4, turn: -180 },
+      { ring: 1, turn: -90 },
+      { ring: 5, turn: -180 },
+      { ring: 2, turn: 90 },
+    ],
+  },
+  // 19. A big wheel. It cannot turn while it holds two rings; free those and
+  //     it dials round, letting the rings that hold it go one by one.
+  {
+    rings: [
+      ring(0, 0, 'blue', 0, { r: 100, gap: 90 }),
+      ring(79, 136.8, 'orange', 138, { r: 34, gap: 120 }),
+      ring(-79, 136.8, 'green', 42, { r: 34, gap: 120 }),
+      ring(-79, -136.8, 'purple', 148, { r: 34, gap: 120 }),
+      ring(79, -136.8, 'red', 300, { r: 34, gap: 120 }),
+      ring(-133, -230.3, 'yellow', 240),
+    ],
+    clips: [clip(0, 1), clip(0, 2), clip(3, 0), clip(4, 0), clip(5, 3)],
+    rods: [
+      rod([100, -88], [100, 82], 'purple'),
+      rod([-61.4, 140.5], [61.9, 166.7], 'red', { clamp: 0.35 }),
+      rod([50, 35], [50, -35], 'green', { clamp: 0.65 }),
+      rod([-74.6, 143.5], [-22.4, 224], 'teal', { clamp: 0.35 }),
+    ],
+    solution: [
+      { ring: 1, turn: -30 },
+      { rod: 1 },
+      { rod: 3 },
+      { ring: 2, turn: -90 },
+      { ring: 1, turn: 180 },
+      { rod: 0 },
+      { ring: 0, turn: -90 },
+      { rod: 2 },
+      { ring: 3, turn: 90 },
+    ],
+  },
+  // 20. Six rings around a closed one, each kept shut by a rod the one before
+  //     it has to clear.
+  {
+    rings: [
+      hoop(0, 0, 'red'),
+      ring(124, 0, 'orange', 290),
+      ring(62, 107.4, 'blue', 130),
+      ring(-62, 107.4, 'green', 50),
+      ring(-124, 0, 'purple', 250),
+      ring(-62, -107.4, 'teal', 170),
+      ring(62, -107.4, 'yellow', 10),
+    ],
+    clips: [clip(0, 1), clip(0, 2), clip(0, 3), clip(0, 4), clip(0, 5), clip(0, 6)],
+    rods: [
+      rod([121, -33.9], [113.5, -119.5], 'purple', { clamp: 0.35 }),
+      rod([31.2, 121.8], [-46.8, 158.1], 'teal', { clamp: 0.35 }),
+      rod([-121, -33.9], [-113.5, -119.5], 'orange', { clamp: 0.35 }),
+    ],
+    solution: [
+      { ring: 3, turn: 10 },
+      { rod: 1 },
+      { ring: 2, turn: 90 },
+      { ring: 3, turn: -90 },
+      { ring: 5, turn: 10 },
+      { rod: 2 },
+      { ring: 4, turn: 90 },
+      { ring: 5, turn: -90 },
+      { ring: 6, turn: -10 },
+      { rod: 0 },
+      { ring: 1, turn: -90 },
+      { ring: 6, turn: 90 },
+    ],
+  },
+  // 21. A chain that winds, no two rings the same size: it comes apart from
+  //     the loose end back.
+  {
+    rings: [
+      ring(0, 0, 'red', 270, { r: 50 }),
+      ring(110, 0, 'orange', 330, { r: 36 }),
+      ring(177.7, 96.7, 'blue', 76, { r: 58 }),
+      ring(301.2, 85.9, 'green', 326, { r: 42 }),
+      ring(375.8, 174.7, 'purple', 66, { r: 50 }),
+      ring(484, 145.7, 'teal', 314, { r: 38 }),
+      ring(572.8, 220.3, 'yellow', 310, { r: 54 }),
+    ],
+    clips: [clip(0, 1), clip(1, 2), clip(2, 3), clip(3, 4), clip(4, 5), clip(5, 6)],
+    rods: [
+      rod([582.6, 183.6], [604.9, 100.5], 'orange', { clamp: 0.35 }),
+      rod([584.4, 22.5], [661.7, 43.3], 'blue'),
+      rod([326.9, 81.8], [490.8, 55.9], 'red', { clamp: 0.65 }),
+      rod([501.2, -6.5], [519.9, 112], 'green', { clamp: 0.3 }),
+    ],
+    solution: [
+      { rod: 1 },
+      { rod: 0 },
+      { ring: 6, turn: -90 },
+      { ring: 5, turn: 30 },
+      { rod: 3 },
+      { rod: 2 },
+      { ring: 5, turn: -180 },
+      { ring: 4, turn: 180 },
+      { ring: 3, turn: -180 },
+      { ring: 2, turn: 180 },
+      { ring: 1, turn: -180 },
+    ],
+  },
+  // 22. The flower again, with a second ring of rings hanging off it.
+  {
+    rings: [
+      hoop(0, 0, 'red'),
+      ring(124, 0, 'orange', 82),
+      ring(62, 107.4, 'blue', 0),
+      ring(-62, 107.4, 'green', 24),
+      ring(-124, 0, 'purple', 84),
+      ring(-62, -107.4, 'teal', 144),
+      ring(62, -107.4, 'yellow', 0),
+      ring(248, 0, 'purple', 0),
+      ring(-124, 214.8, 'yellow', 120),
+      ring(-124, -214.8, 'blue', 240),
+    ],
+    clips: [clip(0, 1), clip(0, 2), clip(0, 3), clip(0, 4), clip(0, 5), clip(0, 6), clip(1, 7), clip(3, 8), clip(5, 9)],
+    rods: [
+      rod([92.8, 93], [170.8, 56.7], 'teal', { clamp: 0.65 }),
+      rod([-127.8, 33.8], [-137.6, 119.2], 'orange', { clamp: 0.35 }),
+      rod([92.8, -93], [170.8, -56.7], 'green', { clamp: 0.35 }),
+      rod([-151.9, -234.3], [-222.3, -283.6], 'purple', { clamp: 0.35 }),
+    ],
+    solution: [
+      { rod: 3 },
+      { ring: 8, turn: 180 },
+      { rod: 1 },
+      { ring: 4, turn: -90 },
+      { ring: 3, turn: -90 },
+      { ring: 9, turn: -180 },
+      { ring: 5, turn: -90 },
+      { ring: 7, turn: 180 },
+      { rod: 0 },
+      { rod: 2 },
+      { ring: 1, turn: 90 },
+      { ring: 2, turn: -90 },
+      { ring: 6, turn: 90 },
+    ],
+  },
+];
+
+const next = (n: number) => NEXT[n - 17];
+
 const at = (n: number) => FIRST[n - 1];
 
 export const LEVELS: readonly LevelSpec[] = [
@@ -296,5 +495,11 @@ export const LEVELS: readonly LevelSpec[] = [
     place(at(13), { x: 0, y: 0, colors: { purple: 'navy' } }),
     place(at(9), { turn: 180, x: 0, y: -230, colors: { red: 'orange', green: 'lime', purple: 'teal' } }),
     place(at(12), { x: 430, y: 20, turn: 90, colors: { teal: 'red', pink: 'purple' } })
+  ),
+  ...NEXT,
+  // 23. The tree and the wheel on one board.
+  combine(
+    next(18),
+    place(next(19), { x: 429, y: -97, colors: { blue: 'navy', orange: 'pink', green: 'lime', yellow: 'blue' } })
   ),
 ];
